@@ -45,12 +45,4 @@ class MigrateDatabase extends TenantEventQueue
             }
         });
     }
-
-    /**
-     * @deprecated Use shouldUseMigrateFresh() instead.
-     */
-    public function databaseExists(): bool
-    {
-        return $this->shouldUseMigrateFresh();
-    }
 }
