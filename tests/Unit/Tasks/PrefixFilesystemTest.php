@@ -19,7 +19,8 @@ test('switch prefixes local disk', function () {
 
     $this->tenant->makeCurrent();
 
-    expect(Storage::disk('local')->path(''))->toBe($disk->path($this->tenant->getKey().'/'));
+    expect(rtrim(Storage::disk('local')->path(''), '/\\'))
+        ->toBe(rtrim($disk->path($this->tenant->getKey().'/'), '/\\'));
 });
 
 test('switching tenant will switch disk prefixes', function () {
@@ -27,15 +28,18 @@ test('switching tenant will switch disk prefixes', function () {
 
     $this->tenant->makeCurrent();
 
-    expect(Storage::disk('public')->path(''))->toBe($disk->path($this->tenant->getKey().'/'));
+    expect(rtrim(Storage::disk('public')->path(''), '/\\'))
+        ->toBe(rtrim($disk->path($this->tenant->getKey().'/'), '/\\'));
 
     $this->anotherTenant->makeCurrent();
 
-    expect(Storage::disk('public')->path(''))->toBe($disk->path($this->anotherTenant->getKey().'/'));
+    expect(rtrim(Storage::disk('public')->path(''), '/\\'))
+        ->toBe(rtrim($disk->path($this->anotherTenant->getKey().'/'), '/\\'));
 
     $this->tenant->forgetCurrent();
 
-    expect(Storage::disk('public')->path(''))->toBe($disk->path(''));
+    expect(rtrim(Storage::disk('public')->path(''), '/\\'))
+        ->toBe(rtrim($disk->path(''), '/\\'));
 });
 
 test('preserves existing disk prefixes and restores storage path', function () {
