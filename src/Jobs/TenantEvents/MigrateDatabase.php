@@ -11,6 +11,8 @@ use Throwable;
 
 class MigrateDatabase extends TenantEventQueue
 {
+    public const CONTEXT_KEY_MIGRATE_FRESH = 'migrate:fresh';
+
     public function handle(): void
     {
         $this->tenant->execute(function () {
@@ -27,7 +29,7 @@ class MigrateDatabase extends TenantEventQueue
 
     public function shouldUseMigrateFresh(): bool
     {
-        if (! Context::get('migrate:fresh', false)) {
+        if (! Context::get(self::CONTEXT_KEY_MIGRATE_FRESH, false)) {
             return false;
         }
 

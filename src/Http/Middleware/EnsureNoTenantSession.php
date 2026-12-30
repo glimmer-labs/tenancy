@@ -14,11 +14,11 @@ class EnsureNoTenantSession
 {
     use UsesMultitenancyConfig;
 
-    public function handle(Request $request, Closure $next)
-    {
-        $sessionKey = 'ensure_valid_tenant_session_tenant_id';
+    public const TENANT_SESSION_KEY = 'ensure_valid_tenant_session_tenant_id';
 
-        if ($request->session()->has($sessionKey)) {
+    public function handle(Request $request, Closure $next): Response
+    {
+        if ($request->session()->has(self::TENANT_SESSION_KEY)) {
             if ($this->isPathTenantFinder()) {
                 if (Auth::check()) {
                     $this->handleInvalidLandlordAccess();

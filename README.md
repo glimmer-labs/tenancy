@@ -198,5 +198,8 @@ Tenant events are registered automatically by `TenantEventsServiceProvider` for 
   ```
   > Or instead, use Glimmer's tenant events, which will automatically migrate the tenant after creation.
 
+- To force `MigrateDatabase` to run `migrate:fresh` when the tenant database already has a migrations table, add
+  `Context::add(\Glimmer\Tenancy\Jobs\TenantEvents\MigrateDatabase::CONTEXT_KEY_MIGRATE_FRESH, true)` before running it.
+
 - The `SwitchRouteCacheTask` should be considered hardly if needed. In many cases, middleware/controller checks can
   enforce route access restrictions without needing this task.

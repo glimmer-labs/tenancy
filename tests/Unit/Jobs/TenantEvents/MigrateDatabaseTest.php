@@ -36,11 +36,11 @@ it('detects an existing migrated database only when the fresh context is set', f
     try {
         expect($job->shouldUseMigrateFresh())->toBeFalse();
 
-        Context::add('migrate:fresh', true);
+        Context::add(MigrateDatabase::CONTEXT_KEY_MIGRATE_FRESH, true);
 
         expect($job->shouldUseMigrateFresh())->toBeTrue();
     } finally {
-        Context::forget('migrate:fresh');
+        Context::forget(MigrateDatabase::CONTEXT_KEY_MIGRATE_FRESH);
         File::delete(database_path($this->tenant->getDatabaseName().'.sqlite'));
     }
 });
