@@ -101,3 +101,20 @@ it('does not register duplicate listeners when booted twice with the same config
 
     expect(count($dispatcher->getListeners($this->eventName)))->toBe($before);
 });
+
+it('replaces listeners when the tenant events config changes', function () {
+    Queue::fake();
+
+    Config::set('multitenancy.tenant_events', [
+        'created' => [
+            MigrateDatabase::class,
+        ],
+    ]);
+
+    (new TenantEventsServiceProvider(app()))->boot();
+
+    Tenant::factory()->create();
+
+    Queue::assertPushed(MigrateDatabase::class, 1);
+    Queue::assertNotPushed(CreateDatabase::class);
+});
