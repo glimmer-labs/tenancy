@@ -14,7 +14,7 @@ class MigrateDatabase extends TenantEventQueue
     public function handle(): void
     {
         $this->tenant->execute(function () {
-            $exitCode = Artisan::call($this->databaseExists() ? 'migrate:fresh' : 'migrate', [
+            $exitCode = Artisan::call($this->shouldUseMigrateFresh() ? 'migrate:fresh' : 'migrate', [
                 '--force' => true,
                 '--path' => 'database/migrations/tenant',
             ]);
@@ -25,7 +25,7 @@ class MigrateDatabase extends TenantEventQueue
         });
     }
 
-    public function databaseExists(): bool
+    public function shouldUseMigrateFresh(): bool
     {
         if (! Context::get('migrate:fresh', false)) {
             return false;
@@ -44,5 +44,13 @@ class MigrateDatabase extends TenantEventQueue
                 $connection->disconnect();
             }
         });
+    }
+
+    /**
+     * @deprecated Use shouldUseMigrateFresh() instead.
+     */
+    public function databaseExists(): bool
+    {
+        return $this->shouldUseMigrateFresh();
     }
 }
