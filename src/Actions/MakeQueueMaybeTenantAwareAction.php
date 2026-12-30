@@ -61,7 +61,7 @@ class MakeQueueMaybeTenantAwareAction extends MakeQueueTenantAwareAction
 
         $reflection = new ReflectionClass($job);
         $concern = config('multitenancy.maybe_tenant_aware_interface', MaybeTenantAware::class);
-        $config = config('multitenancy.maybe_tenant_aware_jobs', []);
+        $config = (array) config('multitenancy.maybe_tenant_aware_jobs', []);
 
         return $reflection->implementsInterface($concern) || in_array($reflection->name, $config);
     }
@@ -75,15 +75,20 @@ class MakeQueueMaybeTenantAwareAction extends MakeQueueTenantAwareAction
     {
         $payload = $this->getEventPayload($event);
 
+        if (! is_array($payload)) {
+            return null;
+        }
+
         if (! isset($payload['data']['command'])) {
             return $this->jobClassFromLegacyPayload($payload);
         }
 
         if (static::class === self::class) {
             $jobClass = $payload['data']['commandName'] ?? null;
+            $queueableToJob = (array) config('multitenancy.queueable_to_job', []);
 
             if (is_string($jobClass) && class_exists($jobClass)) {
-                if (! Arr::get(config('multitenancy.queueable_to_job'), $jobClass)) {
+                if (! Arr::get($queueableToJob, $jobClass)) {
                     return $jobClass;
                 }
             }

@@ -221,3 +221,16 @@ it('honors missing model deletion for tenant aware jobs', function () {
     expect(ModelRestoringJob::$handled)->toBeFalse()
         ->and(Queue::size())->toBe(0);
 });
+
+it('treats a null maybe tenant aware jobs config as empty', function () {
+    Config::set('multitenancy.maybe_tenant_aware_jobs', null);
+    Config::set('queue.default', 'sync');
+
+    $this->tenant->makeCurrent();
+
+    MaybeTenantAwareJob::$handled = false;
+
+    app(Dispatcher::class)->dispatch(new MaybeTenantAwareJob);
+
+    expect(MaybeTenantAwareJob::$handled)->toBeTrue();
+});
