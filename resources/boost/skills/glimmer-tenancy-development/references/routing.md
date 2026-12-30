@@ -2,7 +2,12 @@
 
 ## Route separation
 
-Keep landlord-only routes in `routes/landlord.php` and tenant-only routes in `routes/tenant.php`. With `use_default_routes_groups` enabled, the package loads both files, adds `landlord.` or `tenant.` name prefixes, and applies the corresponding middleware groups.
+Keep landlord-only routes in `routes/landlord.php` and tenant-only routes in `routes/tenant.php`. With `use_default_routes_groups` enabled, the package loads existing route files, adds `landlord.` or `tenant.` name prefixes, and applies the corresponding middleware groups:
+
+- Landlord routes: `web`, `ForbidsTenant`, `EnsureNoTenantSession`.
+- Tenant routes: `web`, `NeedsTenant`, `EnsureValidTenantSession`.
+
+When `tenant_finder` is `PathTenantFinder`, tenant routes automatically receive the `{tenant}` URI prefix.
 
 If automatic registration is disabled, use `TenancyRoute`:
 
@@ -22,11 +27,16 @@ Use `TenancyRoute::landlord()` for landlord routes. Do not mix landlord and tena
 Set `tenant_finder` in `config/multitenancy.php` to one of the package finders:
 
 - `DomainTenantFinder`: matches the complete request domain against `hosts`.
-- `SubDomainTenantFinder`: matches the request subdomain against `hosts`.
+- `SubDomainTenantFinder`: matches the first request subdomain against `hosts`.
 - `DomainAndSubDomainTenantFinder`: tries domain and subdomain matching.
 - `PathTenantFinder`: reads the tenant ID from the first URL segment.
 
-Ensure the tenant model contains the `hosts` values required by domain-based finders. Use `ForbidsTenant` and `EnsureNoTenantSession` for landlord-only access.
+Ensure the tenant model contains the `hosts` values required by domain-based finders.
+
+## Middleware behavior
+
+- `ForbidsTenant` throws `TenantIsForbidden` when a tenant is current on a landlord route.
+- `EnsureNoTenantSession` prevents tenant sessions from being used on landlord routes. With `PathTenantFinder`, unauthenticated requests with a tenant session are flushed and refreshed, while authenticated requests receive `401`. Other finders receive `401` directly.
 
 ## Access exceptions
 
