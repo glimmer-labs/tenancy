@@ -39,3 +39,18 @@ test('switching tenant will change scout prefix', function () {
 
     expect($this->user->searchableAs())->toBe($ogPrefix.$this->user->getTable());
 });
+
+test('forgetting a tenant restores the original scout config', function () {
+    Config::set('scout.database', 'custom-scout-connection');
+    $ogPrefix = Config::get('scout.prefix');
+
+    $this->tenant->makeCurrent();
+
+    expect(Config::get('scout.database'))->toBe($this->tenant->getKey())
+        ->and(Config::get('scout.prefix'))->toBe($this->tenant->getKey().'.'.$ogPrefix);
+
+    $this->tenant->forgetCurrent();
+
+    expect(Config::get('scout.database'))->toBe('custom-scout-connection')
+        ->and(Config::get('scout.prefix'))->toBe($ogPrefix);
+});
