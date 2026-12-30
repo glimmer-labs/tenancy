@@ -6,6 +6,7 @@ use Database\Factories\TenantFactory;
 use Glimmer\Tenancy\Traits\TenantCallbackFixForConcurrency;
 use Illuminate\Database\Eloquent\Casts\AsCollection;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 use Spatie\Multitenancy\Models\Tenant as SpatieTenant;
 
 class Tenant extends SpatieTenant
@@ -27,6 +28,16 @@ class Tenant extends SpatieTenant
         }
 
         return TenantFactory::new();
+    }
+
+    public function uniqueIds(): array
+    {
+        return [$this->getKeyName()];
+    }
+
+    public function newUniqueId(): ?string
+    {
+        return (string) Str::uuid7();
     }
 
     public function getDatabaseName(): string
