@@ -38,10 +38,14 @@ class SeedDatabase extends TenantEventQueue
                 throw new RuntimeException("Seeder class $this->seeder does not exist.");
             }
 
-            Artisan::call('db:seed', array_merge(
+            $exitCode = Artisan::call('db:seed', array_merge(
                 ['--force' => true],
                 $exists ? ['--class' => $this->seeder] : []
             ));
+
+            if ($exitCode !== 0) {
+                throw new RuntimeException("Seeding tenant database failed with exit code [$exitCode].");
+            }
         });
     }
 }

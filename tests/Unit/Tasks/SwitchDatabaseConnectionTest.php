@@ -44,3 +44,38 @@ test('switching tenant will switch default connection', function () {
 
     expect(DB::getDefaultConnection())->toBe($this->defaultConnection);
 });
+
+test('throws a clear exception for an unknown database connection', function () {
+    $tenant = Tenant::factory()->create(['database_connection' => 'missing']);
+
+    expect(fn () => $tenant->makeCurrent())->toThrow(RuntimeException::class, 'Database connection [missing] not found.');
+});
+
+test('normalizes sqlite database names with and without a suffix', function () {
+    Config::set('database.connections.tenant_sqlite', [
+        'driver' => 'sqlite',
+        'database' => ':memory:',
+    ]);
+
+    $tenant = Tenant::factory()->create([
+        'id' => 'suffixed',
+        'database_connection' => 'tenant_sqlite',
+        'connection_config' => ['database' => 'tenant.sqlite'],
+    ]);
+
+    $plainTenant = Tenant::factory()->create([
+        'id' => 'plain',
+        'database_connection' => 'tenant_sqlite',
+        'connection_config' => ['database' => 'tenant_plain'],
+    ]);
+
+    try {
+        $tenant->makeCurrent();
+        expect(Config::get("database.connections.{$tenant->getKey()}.database"))->toBe(database_path('tenant.sqlite'));
+
+        $plainTenant->makeCurrent();
+        expect(Config::get("database.connections.{$plainTenant->getKey()}.database"))->toBe(database_path('tenant_plain.sqlite'));
+    } finally {
+        Tenant::forgetCurrent();
+    }
+});

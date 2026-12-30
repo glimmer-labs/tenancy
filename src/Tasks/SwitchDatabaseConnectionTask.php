@@ -2,6 +2,7 @@
 
 namespace Glimmer\Tenancy\Tasks;
 
+use Glimmer\Tenancy\Support\SqliteDatabasePath;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -41,15 +42,12 @@ class SwitchDatabaseConnectionTask implements SwitchTenantTask
         $databaseName = $tenant->getDatabaseName();
         $databaseConnection = $tenant->database_connection ?? $this->tenantConnection ?? $this->defaultConnection;
 
-        if (! is_file($databaseName) && ! is_dir($databaseName)) {
-            if ($this->connectionsConfig[$databaseConnection]['driver'] === 'sqlite' && ! str_contains($databaseName,
-                '.sqlite')) {
-                $databaseName = database_path($databaseName.'.sqlite');
-            }
-        }
-
         if (! isset($this->connectionsConfig[$databaseConnection])) {
             throw new RuntimeException("Database connection [$databaseConnection] not found.");
+        }
+
+        if ($this->connectionsConfig[$databaseConnection]['driver'] === 'sqlite') {
+            $databaseName = SqliteDatabasePath::resolve($databaseName);
         }
 
         Config::set("database.connections.{$tenant->getKey()}", array_merge(

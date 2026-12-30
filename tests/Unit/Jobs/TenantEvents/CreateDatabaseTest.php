@@ -18,3 +18,14 @@ it('creates sqlite database', function () {
 
     File::delete(database_path($this->tenant->getDatabaseName().'.sqlite'));
 });
+
+it('does not append a duplicate suffix to sqlite database names', function () {
+    $this->tenant = Tenant::factory()->make(['connection_config' => ['database' => 'existing.sqlite']]);
+
+    (new CreateDatabase($this->tenant))->handle();
+
+    expect(File::exists(database_path('existing.sqlite')))->toBeTrue()
+        ->and(File::exists(database_path('existing.sqlite.sqlite')))->toBeFalse();
+
+    File::delete(database_path('existing.sqlite'));
+});
