@@ -9,6 +9,7 @@ use Glimmer\Tenancy\Tests\Stubs\Seeders\ChainSeeder;
 use Glimmer\Tenancy\Tests\Stubs\Seeders\TestSeeder;
 use Illuminate\Support\Facades\Config;
 use Laravel\SerializableClosure\SerializableClosure;
+use Spatie\Multitenancy\Exceptions\NoCurrentTenant;
 
 beforeEach(function () {
     $this->testClass = new ChainSeeder;
@@ -71,4 +72,19 @@ it('throws exception when SerializableClosure is not registered as maybe tenant 
 
     expect(fn () => $this->testClass->chain([$closure]))
         ->toThrow(SerializableClosureIsNotMaybeTenantAware::class);
+});
+
+it('throws when chaining without a current tenant', function () {
+    Tenant::forgetCurrent();
+
+    expect(fn () => $this->testClass->chain(TestSeeder::class))
+        ->toThrow(NoCurrentTenant::class);
+});
+
+it('throws for invalid seeder definitions', function () {
+    expect(fn () => $this->testClass->chain('Missing\\Seeder'))
+        ->toThrow(InvalidArgumentException::class);
+
+    expect(fn () => $this->testClass->chain([Tenant::class]))
+        ->toThrow(InvalidArgumentException::class);
 });

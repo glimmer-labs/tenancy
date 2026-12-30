@@ -10,7 +10,9 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Config;
+use InvalidArgumentException;
 use Laravel\SerializableClosure\SerializableClosure;
+use Spatie\Multitenancy\Exceptions\NoCurrentTenant;
 use Spatie\Multitenancy\Landlord;
 
 trait ChainSeeding
@@ -27,20 +29,33 @@ trait ChainSeeding
         foreach (Arr::wrap($seeders) as $seeder) {
             if ($seeder instanceof Closure) {
                 $this->checkSerializableClosureInMaybeTenantAware();
-                $tenant = Tenant::current();
+                $tenant = $this->currentTenant();
                 $this->jobs[] = fn () => $tenant->execute($seeder);
+            } elseif (is_string($seeder) && class_exists($seeder) && is_subclass_of($seeder, Seeder::class)) {
+                $this->jobs[] = new SeedDatabase($this->currentTenant(), $seeder);
             } else {
-                if (is_string($seeder) && class_exists($seeder) && is_subclass_of($seeder, Seeder::class)) {
-                    $this->jobs[] = new SeedDatabase(Tenant::current(), $seeder);
-                }
+                $class = is_string($seeder) ? $seeder : get_debug_type($seeder);
+
+                throw new InvalidArgumentException("Seeder [$class] must be a valid seeder class or closure.");
             }
         }
     }
 
     public function checkSerializableClosureInMaybeTenantAware(): void
     {
-        if (! in_array(SerializableClosure::class, Config::get('multitenancy.maybe_tenant_aware_jobs'))) {
+        if (! in_array(SerializableClosure::class, (array) Config::get('multitenancy.maybe_tenant_aware_jobs', []))) {
             throw SerializableClosureIsNotMaybeTenantAware::make();
         }
+    }
+
+    protected function currentTenant(): Tenant
+    {
+        $tenant = Tenant::current();
+
+        if (! $tenant) {
+            throw NoCurrentTenant::make();
+        }
+
+        return $tenant;
     }
 }
