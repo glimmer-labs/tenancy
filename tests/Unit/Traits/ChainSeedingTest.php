@@ -8,6 +8,7 @@ use Glimmer\Tenancy\Tests\Stubs\Seeders\AnotherTestSeeder;
 use Glimmer\Tenancy\Tests\Stubs\Seeders\ChainSeeder;
 use Glimmer\Tenancy\Tests\Stubs\Seeders\TestSeeder;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Queue;
 use Laravel\SerializableClosure\SerializableClosure;
 use Spatie\Multitenancy\Exceptions\NoCurrentTenant;
 
@@ -87,4 +88,60 @@ it('throws for invalid seeder definitions', function () {
 
     expect(fn () => $this->testClass->chain([Tenant::class]))
         ->toThrow(InvalidArgumentException::class);
+});
+
+it('throws when chaining a closure without a current tenant', function () {
+    Tenant::forgetCurrent();
+
+    expect(fn () => $this->testClass->chain(function () {}))
+        ->toThrow(NoCurrentTenant::class);
+});
+
+it('can chain in multiple calls and preserves order', function () {
+    $this->testClass->chain(TestSeeder::class);
+    $this->testClass->chain([AnotherTestSeeder::class]);
+
+    $jobs = (new ReflectionClass($this->testClass))->getProperty('jobs');
+    $jobsArray = $jobs->getValue($this->testClass);
+
+    expect($jobsArray)->toHaveCount(2)
+        ->and($jobsArray[0]->seeder)->toBe(TestSeeder::class)
+        ->and($jobsArray[1]->seeder)->toBe(AnotherTestSeeder::class);
+});
+
+it('does nothing when chaining an empty array without a current tenant', function () {
+    Tenant::forgetCurrent();
+
+    expect(fn () => $this->testClass->chain([]))->not->toThrow(NoCurrentTenant::class);
+
+    $jobs = (new ReflectionClass($this->testClass))->getProperty('jobs');
+
+    expect($jobs->getValue($this->testClass))->toBe([]);
+});
+
+it('executes a chained closure in its captured tenant context', function () {
+    $originalTenant = $this->tenant;
+
+    $this->testClass->chain(function () {
+        return Tenant::current()?->getKey();
+    });
+
+    $jobs = (new ReflectionClass($this->testClass))->getProperty('jobs');
+    $closure = $jobs->getValue($this->testClass)[0];
+
+    $otherTenant = Tenant::factory()->create()->makeCurrent();
+
+    expect($closure())->toBe($originalTenant->getKey())
+        ->and(Tenant::current()?->getKey())->toBe($otherTenant->getKey());
+});
+
+it('dispatches chained seeders under the landlord context and restores the current tenant', function () {
+    Queue::fake();
+
+    $this->testClass->chain([TestSeeder::class, AnotherTestSeeder::class]);
+    $this->testClass->dispatchSeeders();
+
+    expect(Tenant::current()?->getKey())->toBe($this->tenant->getKey());
+
+    Queue::assertPushedWithChain(SeedDatabase::class, [SeedDatabase::class]);
 });

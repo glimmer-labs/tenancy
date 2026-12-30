@@ -24,7 +24,7 @@ trait ChainSeeding
         Landlord::execute(fn () => Bus::chain($this->jobs)->dispatch());
     }
 
-    public function chain(string|array $seeders): void
+    public function chain(string|array|Closure $seeders): void
     {
         foreach (Arr::wrap($seeders) as $seeder) {
             if ($seeder instanceof Closure) {
