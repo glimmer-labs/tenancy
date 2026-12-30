@@ -25,7 +25,15 @@ class TenantEventsServiceProvider extends ServiceProvider
     {
         $jobs = collect($definition)
             ->except('catch')
-            ->filter(fn ($job) => class_exists($job) && is_subclass_of($job, TenantEventQueue::class));
+            ->map(function ($job) {
+                if (! is_string($job) || ! class_exists($job) || ! is_subclass_of($job, TenantEventQueue::class)) {
+                    $class = is_string($job) ? $job : get_debug_type($job);
+
+                    throw new InvalidArgumentException("Tenant event job [$class] must extend ".TenantEventQueue::class.'.');
+                }
+
+                return $job;
+            });
 
         if ($jobs->isEmpty()) {
             return;

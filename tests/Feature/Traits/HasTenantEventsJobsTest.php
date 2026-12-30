@@ -82,3 +82,13 @@ it("throws error when `catch` doesn't implements EventExceptionHandler", functio
 
     expect(fn () => (new TenantEventsServiceProvider(app()))->boot())->toThrow(InvalidArgumentException::class);
 });
+
+it('throws error when an event job is invalid', function () {
+    Config::set('multitenancy.tenant_events', [
+        'created' => [
+            'Missing\\JobClass',
+        ],
+    ]);
+
+    expect(fn () => (new TenantEventsServiceProvider(app()))->boot())->toThrow(InvalidArgumentException::class);
+});
