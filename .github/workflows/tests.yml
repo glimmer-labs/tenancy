@@ -17,6 +17,9 @@ jobs:
         php: [ 8.3, 8.4, 8.5, 8.6 ]
         laravel: [ 12.x, 13.x ]
         dependency-versions: [ lowest, highest ]
+        exclude:
+          - laravel: 12.x
+            php: 8.6
 
     name: PHP ${{ matrix.php }} - Laravel ${{ matrix.laravel }} - ${{ matrix.dependency-versions }}
 

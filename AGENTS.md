@@ -24,5 +24,5 @@ Source lives in `src/` (`Glimmer\Tenancy\`), tests in `tests/`, factories in `da
 - `TenantEventsServiceProvider` is registered from `TenancyServiceProvider::boot()` and wires `multitenancy.tenant_events` jobs extending `TenantEventQueue`; the optional `catch` handler must implement `EventExceptionHandler`.
 - `Tenant` uses non-incrementing string/UUID keys, soft deletes, and casts `hosts`/`connection_config` to collections. Its default database name is `strtolower(config('app.name')).'_'.$id` unless `connection_config.database` is set.
 - Landlord migrations belong in `database/migrations`, tenant migrations in `database/migrations/tenant`.
-- Compatibility: PHP `^8.3` (required by `spatie/laravel-multitenancy` ^4.4) and Laravel 12/13; CI tests PHP 8.3–8.6 and both lowest/highest dependency sets. Avoid syntax or framework APIs unavailable in those versions.
+- Compatibility: PHP `^8.3` (required by `spatie/laravel-multitenancy` ^4.4) and Laravel 12/13; CI tests PHP 8.3–8.6 and both lowest/highest dependency sets (PHP 8.6 is tested with Laravel 13 because Laravel 12's Symfony 7 / Pest 4 toolchain cannot resolve on PHP 8.6). Avoid syntax or framework APIs unavailable in those versions.
 - User-facing docs live in `README.md` and `resources/boost/guidelines/core.blade.php`.
