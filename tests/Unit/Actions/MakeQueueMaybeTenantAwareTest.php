@@ -3,6 +3,7 @@
 use Glimmer\Tenancy\Models\Tenant;
 use Glimmer\Tenancy\Tests\Stubs\Jobs\MaybeTenantAwareJob;
 use Glimmer\Tenancy\Tests\Stubs\Jobs\TenantAwareJob;
+use Illuminate\Contracts\Bus\Dispatcher;
 use Spatie\Multitenancy\Exceptions\CurrentTenantCouldNotBeDeterminedInTenantAwareJob;
 
 beforeEach(function () {
@@ -52,4 +53,17 @@ it('executes MaybeTenantAware job with the current tenant', closure: function ()
         ->toBeTrue()
         ->and($this->tenant->refresh()->name)
         ->toBe('MaybeTenantAwareJob executed');
+});
+
+it('restores the dispatching tenant after a sync maybe tenant aware job without a tenant', function () {
+    Config::set('queue.default', 'sync');
+
+    $this->tenant->makeCurrent();
+
+    MaybeTenantAwareJob::$handled = false;
+
+    app(Dispatcher::class)->dispatch(new MaybeTenantAwareJob);
+
+    expect(MaybeTenantAwareJob::$handled)->toBeTrue()
+        ->and(Tenant::current()?->getKey())->toBe($this->tenant->getKey());
 });

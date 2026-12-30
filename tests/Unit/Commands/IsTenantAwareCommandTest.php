@@ -25,3 +25,12 @@ it('works with no tenant parameters', function () {
         ->expectsOutput('Tenant ID is '.$this->tenant->id)
         ->expectsOutput('Tenant ID is '.$this->anotherTenant->id);
 });
+
+it('skips with success when there are no tenants', function () {
+    Tenant::query()->delete();
+
+    $this
+        ->artisan('tenant:noop')
+        ->assertExitCode(Command::SUCCESS)
+        ->expectsOutput('No tenants found, skipping.');
+});
