@@ -2,6 +2,7 @@
 
 namespace Glimmer\Tenancy\Tasks;
 
+use Glimmer\Tenancy\Support\TenantKey;
 use Illuminate\Support\Facades\Config;
 use Spatie\Multitenancy\Contracts\IsTenant;
 use Spatie\Multitenancy\Tasks\SwitchTenantTask;
@@ -17,7 +18,7 @@ class PrefixSpatiePermissionTask implements SwitchTenantTask
 
     public function makeCurrent(IsTenant $tenant): void
     {
-        $this->setCacheKey($this->originalKey.'.'.$tenant->getKey());
+        $this->setCacheKey($this->originalKey.'.'.TenantKey::for($tenant));
     }
 
     public function forgetCurrent(): void

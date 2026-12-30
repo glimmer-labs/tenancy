@@ -3,6 +3,7 @@
 namespace Glimmer\Tenancy\Tests\Stubs\Jobs;
 
 use Glimmer\Tenancy\Jobs\Concerns\MaybeTenantAware;
+use Glimmer\Tenancy\Models\Tenant;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Spatie\Multitenancy\Contracts\IsTenant;
@@ -22,8 +23,10 @@ class MaybeTenantAwareJob implements MaybeTenantAware, ShouldQueue
         if (app(IsTenant::class)::checkCurrent()) {
             $tenant = app(IsTenant::class)::current();
 
-            $tenant->name = 'MaybeTenantAwareJob executed';
-            $tenant->save();
+            if ($tenant instanceof Tenant) {
+                $tenant->setAttribute('name', 'MaybeTenantAwareJob executed');
+                $tenant->save();
+            }
         }
     }
 }

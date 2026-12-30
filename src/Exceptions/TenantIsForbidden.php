@@ -6,8 +6,8 @@ use Exception;
 
 class TenantIsForbidden extends Exception
 {
-    public static function make(): static
+    public static function make(): self
     {
-        return new static('The request expected none tenant, but a tenant was set.');
+        return new self('The request expected none tenant, but a tenant was set.');
     }
 }

@@ -7,6 +7,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Foundation\Queue\Queueable;
 use InvalidArgumentException;
 use Spatie\Multitenancy\Contracts\IsTenant;
@@ -34,7 +35,7 @@ class SynchronizeSharedModel implements MaybeTenantAware, ShouldQueue
     {
         $model = $this->modelClass::query()->when(
             in_array(SoftDeletes::class, class_uses_recursive($this->modelClass)),
-            fn (Builder $q) => $q->withTrashed()
+            fn (Builder $q) => $q->withoutGlobalScope(SoftDeletingScope::class)
         )->find($this->modelKey);
 
         if (! $model) {

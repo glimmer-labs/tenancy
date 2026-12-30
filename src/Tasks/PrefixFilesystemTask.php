@@ -2,6 +2,7 @@
 
 namespace Glimmer\Tenancy\Tasks;
 
+use Glimmer\Tenancy\Support\TenantKey;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Storage;
@@ -25,7 +26,7 @@ class PrefixFilesystemTask implements SwitchTenantTask
 
     public function makeCurrent(IsTenant $tenant): void
     {
-        $this->setStoragePrefix($tenant->getKey());
+        $this->setStoragePrefix((string) TenantKey::for($tenant));
     }
 
     public function forgetCurrent(): void

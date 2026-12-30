@@ -3,6 +3,7 @@
 namespace Glimmer\Tenancy\Tasks;
 
 use Glimmer\Tenancy\Support\SqliteDatabasePath;
+use Glimmer\Tenancy\Support\TenantKey;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -50,24 +51,28 @@ class SwitchDatabaseConnectionTask implements SwitchTenantTask
             $databaseName = SqliteDatabasePath::resolve($databaseName);
         }
 
-        Config::set("database.connections.{$tenant->getKey()}", array_merge(
+        $tenantKey = TenantKey::for($tenant);
+
+        Config::set("database.connections.{$tenantKey}", array_merge(
             $this->connectionsConfig[$databaseConnection],
             $tenant->connection_config?->toArray() ?? [],
             ['database' => $databaseName]
         ));
 
-        $this->addedConnections->put($tenant->getKey(), true);
+        $this->addedConnections->put($tenantKey, true);
     }
 
     public function makeCurrent(IsTenant $tenant): void
     {
-        if (! $this->addedConnections->get($tenant->getKey())) {
+        $tenantKey = TenantKey::for($tenant);
+
+        if (! $this->addedConnections->get($tenantKey)) {
             $this->createConnection($tenant);
         }
 
-        Config::set('multitenancy.tenant_database_connection_name', $tenant->getKey());
+        Config::set('multitenancy.tenant_database_connection_name', $tenantKey);
         $this->setQueueConnection($this->defaultConnection);
-        DB::setDefaultConnection($tenant->getKey());
+        DB::setDefaultConnection($tenantKey);
     }
 
     public function setQueueConnection($connection): void

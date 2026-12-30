@@ -2,7 +2,7 @@
 
 namespace Glimmer\Tenancy\Models;
 
-use Database\Factories\TenantFactory;
+use Glimmer\Tenancy\Database\Factories\TenantFactory;
 use Glimmer\Tenancy\Traits\TenantCallbackFixForConcurrency;
 use Illuminate\Database\Eloquent\Casts\AsCollection;
 use Illuminate\Database\Eloquent\SoftDeletes;
