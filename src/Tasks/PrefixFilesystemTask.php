@@ -15,11 +15,13 @@ class PrefixFilesystemTask implements SwitchTenantTask
 
     protected array $originalPrefixes = [];
 
+    protected ?string $activePrefix = null;
+
     public function __construct()
     {
         $this->originalStorage = storage_path();
 
-        foreach (Config::get('filesystems.disks') as $disk => $config) {
+        foreach ((array) Config::get('filesystems.disks', []) as $disk => $config) {
             $this->originalPrefixes[$disk] = $config['prefix'] ?? '';
         }
     }
@@ -36,12 +38,29 @@ class PrefixFilesystemTask implements SwitchTenantTask
 
     private function setStoragePrefix(?string $prefix): void
     {
-        foreach (Config::get('filesystems.disks') as $disk => $config) {
-            $config['prefix'] = $this->originalPrefixes[$disk].($prefix ? "/$prefix" : '');
+        foreach ((array) Config::get('filesystems.disks', []) as $disk => $config) {
+            $config['prefix'] = $this->originalPrefixFor($disk, $config).($prefix ? "/$prefix" : '');
             Config::set(["filesystems.disks.$disk" => $config]);
             Storage::forgetDisk($disk);
         }
 
         App::useStoragePath($prefix ? $this->originalStorage."/$prefix" : $this->originalStorage);
+
+        $this->activePrefix = $prefix;
+    }
+
+    private function originalPrefixFor(string $disk, array $config): string
+    {
+        if (isset($this->originalPrefixes[$disk])) {
+            return $this->originalPrefixes[$disk];
+        }
+
+        $prefix = (string) ($config['prefix'] ?? '');
+
+        if ($this->activePrefix !== null && str_ends_with($prefix, "/{$this->activePrefix}")) {
+            $prefix = substr($prefix, 0, -strlen("/{$this->activePrefix}"));
+        }
+
+        return $this->originalPrefixes[$disk] = $prefix;
     }
 }
