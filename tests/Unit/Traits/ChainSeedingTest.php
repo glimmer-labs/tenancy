@@ -7,6 +7,8 @@ use Glimmer\Tenancy\Tasks\SwitchDatabaseConnectionTask;
 use Glimmer\Tenancy\Tests\Stubs\Seeders\AnotherTestSeeder;
 use Glimmer\Tenancy\Tests\Stubs\Seeders\ChainSeeder;
 use Glimmer\Tenancy\Tests\Stubs\Seeders\TestSeeder;
+use Illuminate\Contracts\Bus\Dispatcher;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Queue;
 use Laravel\SerializableClosure\SerializableClosure;
@@ -144,4 +146,25 @@ it('dispatches chained seeders under the landlord context and restores the curre
     expect(Tenant::current()?->getKey())->toBe($this->tenant->getKey());
 
     Queue::assertPushedWithChain(SeedDatabase::class, [SeedDatabase::class]);
+});
+
+it('does not dispatch anything when no seeders were chained', function () {
+    Queue::fake();
+
+    expect(fn () => $this->testClass->dispatchSeeders())->not->toThrow(Throwable::class);
+
+    Queue::assertNothingPushed();
+    expect(Tenant::current()?->getKey())->toBe($this->tenant->getKey());
+});
+
+it('restores the current tenant when dispatching seeders fails', function () {
+    $dispatcher = Mockery::mock(Dispatcher::class);
+    $dispatcher->shouldReceive('chain')->andThrow(new RuntimeException('Dispatch failed'));
+
+    Bus::swap($dispatcher);
+
+    $this->testClass->chain(TestSeeder::class);
+
+    expect(fn () => $this->testClass->dispatchSeeders())->toThrow(RuntimeException::class, 'Dispatch failed')
+        ->and(Tenant::current()?->getKey())->toBe($this->tenant->getKey());
 });

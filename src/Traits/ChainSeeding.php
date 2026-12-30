@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\Config;
 use InvalidArgumentException;
 use Laravel\SerializableClosure\SerializableClosure;
 use Spatie\Multitenancy\Exceptions\NoCurrentTenant;
-use Spatie\Multitenancy\Landlord;
 
 trait ChainSeeding
 {
@@ -21,7 +20,19 @@ trait ChainSeeding
 
     public function dispatchSeeders(): void
     {
-        Landlord::execute(fn () => Bus::chain($this->jobs)->dispatch());
+        if ($this->jobs === []) {
+            return;
+        }
+
+        $originalCurrentTenant = Tenant::current();
+
+        Tenant::forgetCurrent();
+
+        try {
+            Bus::chain($this->jobs)->dispatch();
+        } finally {
+            $originalCurrentTenant?->makeCurrent();
+        }
     }
 
     public function chain(string|array|Closure $seeders): void
