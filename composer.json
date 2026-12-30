@@ -19,7 +19,8 @@
     "orchestra/testbench": "^10.11 || ^11.0",
     "pestphp/pest-plugin-laravel": "^3.0 || ^4.0",
     "laravel/scout": "^10.11",
-    "spatie/laravel-permission": "^6.10"
+    "spatie/laravel-permission": "^6.10",
+    "larastan/larastan": "^3.16"
   },
   "license": "MIT",
   "autoload": {
@@ -53,6 +54,9 @@
     }
   },
   "scripts": {
+    "analyse": [
+      "@php vendor/bin/phpstan analyse --memory-limit=1G --ansi"
+    ],
     "lint": [
       "@php vendor/bin/pint --ansi"
     ],

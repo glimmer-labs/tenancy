@@ -126,10 +126,10 @@ Tenant events are registered automatically by `TenantEventsServiceProvider` for 
 #### Command Enhancements:
 
 - `IsTenantAware`|`TenantAware` – A modification to `Spatie/Commands/Concerns/TenantAware` trait enabling SQLite usage
-  without lock issues.
+  without lock issues, including exit-code handling and `--continue-on-error` support.
 - `MaybeTenantAware` – A trait for commands that can be executed with/without tenant context.
 - `tenants:artisan` – A modification that uses Glimmer's `IsTenantAware` trait to allow SQLite databases to be used
-  without blocking commands.
+  without blocking commands. Supports `--continue-on-error` and exits nonzero when any tenant command fails.
 
 #### Middlewares:
 
@@ -139,7 +139,8 @@ Tenant events are registered automatically by `TenantEventsServiceProvider` for 
 ### Extended functionality:
 
 - **Tenant Model** – `Glimmer\Tenancy\Models\Tenant` extends `Spatie\Multitenancy\Models\Tenant` with
-  additional functionality as running events and determining the database name as expected.
+  additional functionality such as automatic UUID generation, running events, and determining the database name as
+  expected.
 - **Separated Route Files** – Landlord (landlord.php) and tenant (tenant.php) routes are managed separately, while
   `web.php` remains shared.
 - **`IsSharedModel` trait** – Dispatches synchronization jobs when a model is saved or deleted so shared model records

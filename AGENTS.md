@@ -7,7 +7,8 @@ Source lives in `src/` (`Glimmer\Tenancy\`), tests in `tests/`, factories in `da
 
 - Run tests: `composer test` (or `./vendor/bin/pest`)
 - Single test: `./vendor/bin/pest tests/Unit/Tasks/PrefixScoutTest.php` or `./vendor/bin/pest --filter="test name"`
-- Format: `composer lint` (Laravel Pint; no `pint.json`, uses default preset). No typecheck/static analysis is configured.
+- Format: `composer lint` (Laravel Pint; no `pint.json`, uses default preset).
+- Static analysis: `composer analyse` (Larastan/PHPStan, config in `phpstan.neon`).
 - If factory classes are missing (`Glimmer\Tenancy\Database\Factories\...`), run `composer dump-autoload`.
 
 ## Test environment

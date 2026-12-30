@@ -77,3 +77,6 @@ jobs:
 
       - name: Check code style
         run: ./vendor/bin/pint --test --ansi
+
+      - name: Run static analysis
+        run: ./vendor/bin/phpstan analyse --memory-limit=1G --no-progress
