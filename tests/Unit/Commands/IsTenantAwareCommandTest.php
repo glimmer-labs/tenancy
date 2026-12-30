@@ -2,6 +2,7 @@
 
 use Glimmer\Tenancy\Models\Tenant;
 use Glimmer\Tenancy\Tasks\SwitchDatabaseConnectionTask;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Config;
 
 beforeEach(function () {
@@ -14,7 +15,7 @@ beforeEach(function () {
 
 it('fails with a non-existing tenant')
     ->artisan('tenant:noop --tenant=1000')
-    ->assertExitCode(-1)
+    ->assertExitCode(Command::FAILURE)
     ->expectsOutput('No tenant(s) found.');
 
 it('works with no tenant parameters', function () {

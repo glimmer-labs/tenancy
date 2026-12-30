@@ -6,14 +6,12 @@ use Glimmer\Tenancy\Jobs\Concerns\MaybeTenantAware;
 use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Events\JobRetryRequested;
-use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Arr;
 use ReflectionClass;
 use ReflectionException;
 use Spatie\Multitenancy\Actions\MakeQueueTenantAwareAction;
 use Spatie\Multitenancy\Contracts\IsTenant;
 use Spatie\Multitenancy\Exceptions\CurrentTenantCouldNotBeDeterminedInTenantAwareJob;
-use Spatie\Multitenancy\Jobs\NotTenantAware;
-use Spatie\Multitenancy\Jobs\TenantAware;
 use Throwable;
 
 class MakeQueueMaybeTenantAwareAction extends MakeQueueTenantAwareAction
@@ -24,16 +22,24 @@ class MakeQueueMaybeTenantAwareAction extends MakeQueueTenantAwareAction
      */
     protected function bindOrForgetCurrentTenant(JobProcessing|JobRetryRequested $event): void
     {
-        $reflection = $this->getJobReflection($event);
+        $job = $this->resolveJobFromEvent($event);
+        $isMaybeTenantAware = $this->jobIsMaybeTenantAware($job);
 
-        if ($this->jobIsTenantAware($reflection) || $this->jobIsMaybeTenantAware($reflection)) {
+        if ($this->jobIsTenantAware($job) || $isMaybeTenantAware) {
             try {
-                $this->bindAsCurrentTenant($this->findTenant($event)->makeCurrent());
+                $tenant = $this->findTenant($event);
+
+                $tenant->makeCurrent();
+
+                $this->bindAsCurrentTenant($tenant);
 
                 return;
             } catch (CurrentTenantCouldNotBeDeterminedInTenantAwareJob $e) {
-                if (! $this->jobIsMaybeTenantAware($reflection)) {
-                    $event->job->delete();
+                if (! $isMaybeTenantAware) {
+                    if ($event instanceof JobProcessing) {
+                        $event->job->delete();
+                    }
+
                     throw $e;
                 }
             }
@@ -42,45 +48,89 @@ class MakeQueueMaybeTenantAwareAction extends MakeQueueTenantAwareAction
         app(IsTenant::class)::forgetCurrent();
     }
 
-    protected function jobIsTenantAware(ReflectionClass $reflection): bool
+    protected function jobIsTenantAware(object|string|null $job): bool
     {
-        if ($reflection->implementsInterface(config('multitenancy.tenant_aware_interface', TenantAware::class))) {
-            return true;
-        }
-
-        if ($reflection->implementsInterface(config('multitenancy.not_tenant_aware_interface',
-            NotTenantAware::class))) {
-            return false;
-        }
-
-        if (in_array($reflection->name, config('multitenancy.tenant_aware_jobs'))) {
-            return true;
-        }
-
-        if (in_array($reflection->name, config('multitenancy.not_tenant_aware_jobs'))) {
-            return false;
-        }
-
-        return config('multitenancy.queues_are_tenant_aware_by_default') === true;
+        return $this->resolveTenantAwarenessForJob($job);
     }
 
-    protected function jobIsMaybeTenantAware(ReflectionClass $reflection): bool
+    protected function jobIsMaybeTenantAware(object|string|null $job): bool
     {
+        if ($job === null) {
+            return false;
+        }
+
+        $reflection = new ReflectionClass($job);
         $concern = config('multitenancy.maybe_tenant_aware_interface', MaybeTenantAware::class);
-        $config = config('multitenancy.maybe_tenant_aware_jobs');
+        $config = config('multitenancy.maybe_tenant_aware_jobs', []);
 
         return $reflection->implementsInterface($concern) || in_array($reflection->name, $config);
     }
 
     /**
-     * Extracted from MakeQueueTenantAwareAction findTenant method.
-     * Modified not to delete the job, as it will be deleted in the bindOrForgetCurrentTenant method.
+     * Resolve the job from the event payload without deleting it when no tenant is found.
+     *
+     * @throws ReflectionException
+     */
+    protected function resolveJobFromEvent(JobProcessing|JobRetryRequested $event): object|string|null
+    {
+        $payload = $this->getEventPayload($event);
+
+        if (! isset($payload['data']['command'])) {
+            return $this->jobClassFromLegacyPayload($payload);
+        }
+
+        if (static::class === self::class) {
+            $jobClass = $payload['data']['commandName'] ?? null;
+
+            if (is_string($jobClass) && class_exists($jobClass)) {
+                if (! Arr::get(config('multitenancy.queueable_to_job'), $jobClass)) {
+                    return $jobClass;
+                }
+            }
+        }
+
+        $serializedCommand = $payload['data']['command'];
+
+        if (! str_starts_with($serializedCommand, 'O:')) {
+            $serializedCommand = app(Encrypter::class)->decrypt($serializedCommand);
+        }
+
+        try {
+            $command = unserialize($serializedCommand);
+        } catch (Throwable) {
+            if ($tenantId = $this->resolveTenantId($event)) {
+                $tenant = app(IsTenant::class)::find($tenantId);
+                $tenant?->makeCurrent();
+            }
+
+            $command = unserialize($serializedCommand);
+        }
+
+        return $this->getJobFromQueueable($command);
+    }
+
+    /**
+     * @throws ReflectionException
+     */
+    protected function getJobReflection(JobProcessing|JobRetryRequested $event): ReflectionClass
+    {
+        $job = $this->resolveJobFromEvent($event);
+
+        if ($job === null) {
+            throw new ReflectionException('Could not resolve the job class from the event payload.');
+        }
+
+        return new ReflectionClass($job);
+    }
+
+    /**
+     * Find the tenant without deleting the job, as MaybeTenantAware jobs are allowed to run without a tenant.
      *
      * @throws CurrentTenantCouldNotBeDeterminedInTenantAwareJob
      */
     protected function findTenant(JobProcessing|JobRetryRequested $event): IsTenant
     {
-        $tenantId = Context::get($this->currentTenantContextKey());
+        $tenantId = $this->resolveTenantId($event);
 
         if (! $tenantId) {
             throw CurrentTenantCouldNotBeDeterminedInTenantAwareJob::noIdSet($event);
@@ -92,37 +142,4 @@ class MakeQueueMaybeTenantAwareAction extends MakeQueueTenantAwareAction
 
         return $tenant;
     }
-
-    /**
-     * Extracted from MakeQueueTenantAwareAction isTenantAware method.
-     *
-     * @throws ReflectionException
-     */
-    // @codeCoverageIgnoreStart
-    protected function getJobReflection(JobProcessing|JobRetryRequested $event): ReflectionClass
-    {
-        $payload = $this->getEventPayload($event);
-
-        $serializedCommand = $payload['data']['command'];
-
-        if (! str_starts_with($serializedCommand, 'O:')) {
-            $serializedCommand = app(Encrypter::class)->decrypt($serializedCommand);
-        }
-
-        try {
-            $command = unserialize($serializedCommand);
-        } catch (Throwable) {
-            if ($tenantId = Context::get($this->currentTenantContextKey())) {
-                $tenant = app(IsTenant::class)::find($tenantId);
-                $tenant?->makeCurrent();
-            }
-
-            $command = unserialize($serializedCommand);
-        }
-
-        $job = $this->getJobFromQueueable($command);
-
-        return new ReflectionClass($job);
-    }
-    // @codeCoverageIgnoreEnd
 }

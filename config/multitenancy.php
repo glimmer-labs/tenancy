@@ -2,6 +2,7 @@
 
 use Glimmer\Tenancy\Actions\MakeQueueMaybeTenantAwareAction;
 use Glimmer\Tenancy\Jobs\Concerns\MaybeTenantAware;
+use Glimmer\Tenancy\Models\Tenant;
 use Illuminate\Broadcasting\BroadcastEvent;
 use Illuminate\Events\CallQueuedListener;
 use Illuminate\Mail\SendQueuedMailable;
@@ -42,6 +43,7 @@ return [
     'switch_tenant_tasks' => [
         // \Spatie\Multitenancy\Tasks\PrefixCacheTask::class,
         // \Spatie\Multitenancy\Tasks\SwitchRouteCacheTask::class,
+        // \Spatie\Multitenancy\Tasks\ForgetScopedInstancesTask::class,
         // \Glimmer\Tenancy\Tasks\SwitchDatabaseConnectionTask::class,
         // \Glimmer\Tenancy\Tasks\PrefixFilesystemTask::class,
         // \Glimmer\Tenancy\Tasks\PrefixScoutTask::class,
@@ -54,7 +56,7 @@ return [
      * It must extend `Spatie\Multitenancy\Models\Tenant::class` or
      * implement `Spatie\Multitenancy\Contracts\IsTenant::class` interface
      */
-    'tenant_model' => Glimmer\Tenancy\Models\Tenant::class,
+    'tenant_model' => Tenant::class,
 
     /*
      * Events jobs are triggered when a tenant is created, updated, deleted, restored, etc.

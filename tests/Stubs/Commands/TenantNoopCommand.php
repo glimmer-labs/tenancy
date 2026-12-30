@@ -2,9 +2,9 @@
 
 namespace Glimmer\Tenancy\Tests\Stubs\Commands;
 
+use Glimmer\Tenancy\Commands\Concerns\TenantAware;
 use Glimmer\Tenancy\Models\Tenant;
 use Illuminate\Console\Command;
-use Spatie\Multitenancy\Commands\Concerns\TenantAware;
 
 class TenantNoopCommand extends Command
 {

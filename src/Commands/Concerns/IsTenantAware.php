@@ -9,6 +9,7 @@ use Spatie\Multitenancy\Concerns\UsesMultitenancyConfig;
 use Spatie\Multitenancy\Contracts\IsTenant;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Throwable;
 
 /**
  * @mixin Command
@@ -28,18 +29,51 @@ trait IsTenantAware
             });
 
         if ($tenantQuery->count() === 0) {
+            if (blank($tenants)) {
+                $this->warn('No tenants found, skipping.');
+
+                return self::SUCCESS;
+            }
+
             $this->error('No tenant(s) found.');
 
-            return -1;
+            return self::FAILURE;
         }
 
         $this->info('Glimmer Tenancy aware command');
+
+        $continueOnError = $this->hasOption('continue-on-error') && $this->option('continue-on-error');
 
         $tenantDriver = Config::get('database.connections.'.app(IsTenant::class)->getConnectionName().'.driver');
 
         return $tenantQuery
             ->when($tenantDriver == 'sqlite', fn ($q) => $q->get(), fn ($q) => $q->cursor())
-            ->map(fn (IsTenant $tenant) => $tenant->execute(fn () => (int) $this->laravel->call([$this, 'handle'])))
-            ->sum();
+            ->map(function (IsTenant $tenant) use ($continueOnError) {
+                $originalCurrentTenant = $tenant::current();
+
+                try {
+                    return $tenant->execute(fn () => (int) $this->laravel->call([$this, 'handle']));
+                } catch (Throwable $exception) {
+                    if (! $continueOnError) {
+                        throw $exception;
+                    }
+
+                    report($exception);
+
+                    $originalCurrentTenant
+                        ? $originalCurrentTenant->makeCurrent()
+                        : $tenant::forgetCurrent();
+
+                    $this->error("Tenant (id: {$tenant->getKey()}) failed: {$exception->getMessage()}");
+
+                    return self::FAILURE;
+                }
+            })
+            ->reduce(
+                fn (int $exitCode, int $tenantExitCode) => $continueOnError
+                    ? (int) ($exitCode !== self::SUCCESS || $tenantExitCode !== self::SUCCESS)
+                    : $exitCode + $tenantExitCode,
+                self::SUCCESS
+            );
     }
 }
