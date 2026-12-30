@@ -92,3 +92,12 @@ it('throws error when an event job is invalid', function () {
 
     expect(fn () => (new TenantEventsServiceProvider(app()))->boot())->toThrow(InvalidArgumentException::class);
 });
+
+it('does not register duplicate listeners when booted twice with the same config', function () {
+    $dispatcher = Tenant::getEventDispatcher();
+    $before = count($dispatcher->getListeners($this->eventName));
+
+    (new TenantEventsServiceProvider(app()))->boot();
+
+    expect(count($dispatcher->getListeners($this->eventName)))->toBe($before);
+});

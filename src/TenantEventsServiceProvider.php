@@ -16,9 +16,26 @@ class TenantEventsServiceProvider extends ServiceProvider
     {
         $config = Config::get('multitenancy.tenant_events', []);
 
+        $registered = $this->app->bound('glimmer.tenancy.registered_tenant_events')
+            ? $this->app->make('glimmer.tenancy.registered_tenant_events')
+            : [];
+
         foreach ($config as $event => $definition) {
+            if (! is_array($definition)) {
+                throw new InvalidArgumentException("Tenant events for [$event] must be configured as an array.");
+            }
+
+            $signature = $event.':'.md5(serialize($definition));
+
+            if (isset($registered[$signature])) {
+                continue;
+            }
+
             $this->registerEvent($event, $definition);
+            $registered[$signature] = true;
         }
+
+        $this->app->instance('glimmer.tenancy.registered_tenant_events', $registered);
     }
 
     protected function registerEvent(string $event, array $definition): void
