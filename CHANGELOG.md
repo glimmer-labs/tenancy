@@ -26,7 +26,7 @@ The package is currently in development and has no stable release yet. Changes a
 ### Changed
 
 - Updated minimum requirements to PHP `^8.3` and Laravel `^12.0 || ^13.0` to match `spatie/laravel-multitenancy` `^4.4`.
-- Allowed Pest 3, 4, or 5 and Pest Laravel plugin 3, 4, or 5 so development dependencies resolve across PHP 8.3–8.6.
+- Allowed Pest 4 or 5 and Pest Laravel plugin 4 or 5 so development dependencies resolve across PHP 8.3–8.6; Pest 3 is no longer supported since PHP 8.2 is not supported.
 - `tenants:artisan` now propagates inner command exit codes and supports `--continue-on-error`.
 - Commands using the package traits now return failure for explicitly selected missing tenants and succeed with a skip message when no tenants exist and no filter was given.
 - Tenant event listener registration is idempotent for unchanged config and replaces listeners when the configured event chain changes.
