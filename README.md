@@ -1,25 +1,23 @@
 # Glimmer Tenancy
 
-#### An opinionated Spatie Multitenancy extension package for Laravel
+An opinionated extension package for [spatie/laravel-multitenancy](https://github.com/spatie/laravel-multitenancy) with multi-database tenancy, tenant-aware routing, queues, commands, and provisioning utilities.
 
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/glimmer/tenancy?style=flat-square)](https://packagist.org/packages/glimmer/tenancy)
 [![GitHub Tests Action Status](https://img.shields.io/github/actions/workflow/status/laravel-glimmer/tenancy/tests.yml?branch=main&label=Tests&style=flat-square)](https://github.com/laravel-glimmer/tenancy/actions/workflows/tests.yml?query=branch%3Amain)
-[![Laravel Octane Compatibility](https://img.shields.io/badge/Laravel%20Octane-Compatible-success?style=flat&logo=laravel)](https://laravel.com/docs/12.x/octane#introduction)
+[![Laravel Octane Compatibility](https://img.shields.io/badge/Laravel%20Octane-Compatible-success?style=flat&logo=laravel)](https://laravel.com/docs/13.x/octane)
 
-This package extends [spatie/laravel-multitenancy](https://github.com/spatie/laravel-multitenancy) with additional
-opinionated features. For example, it defaults to multi-database tenancy but takes a different approach than Spatie's
-implementation.
+Because this package builds on Spatie's package, it retains most of its concepts and configuration. Review Spatie's documentation first if you are new to Laravel multitenancy.
 
-Since this package builds upon Spatie’s, it retains most original concepts and functionality. It’s recommended to
-review Spatie's official documentation before using this package.
+## Requirements
 
-### What makes it opinionated?
+- PHP `^8.3`
+- Laravel `^12.0 || ^13.0`
+- `spatie/laravel-multitenancy` `^4.4.0`
 
-- It uses a multi-database approach by default, creating a new connection for each tenant.
-- Different landlord/tenant migrations structure.
-- Auto-routing files with predefined middlewares.
-- Additional tasks and tenant finders that expect the model to have certain columns.
-- Allows queue jobs to run in both tenant and landlord contexts.
+Optional packages:
+
+- `laravel/scout` for `PrefixScoutTask`
+- `spatie/laravel-permission` for `PrefixSpatiePermissionTask`
 
 ## Installation
 
@@ -27,179 +25,296 @@ review Spatie's official documentation before using this package.
 composer require glimmer/tenancy
 ```
 
-All files (routes, config, migrations) can be published at once by running:
+Publish the package config, routes, factories, and migrations:
 
 ```bash
 php artisan vendor:publish --provider="Glimmer\Tenancy\TenancyServiceProvider"
 ```
 
-## Features
+The package is auto-discovered through `Glimmer\Tenancy\TenancyServiceProvider`.
 
-#### Additional Tenant Switching Tasks:
+## Configuration
 
-- `PrefixFilesystemTask` – Prefixes filesystem disk paths with the tenant key (ID) using
-  `league/flysystem-path-prefixing`.
-- `PrefixScoutTask` – Prefixes Laravel Scout index names in `config/scout.php` with the tenant key.
-- `PrefixSpatiePermissionTask` – Adds a tenant-specific prefix to Spatie Permission cache keys.
+The package provides sensible defaults in `config/multitenancy.php`, but you must choose a tenant finder and enable the switching tasks you want:
 
-#### Enhanced Tenant Switching Tasks:
+```php
+use Glimmer\Tenancy\Tasks\PrefixFilesystemTask;
+use Glimmer\Tenancy\Tasks\PrefixScoutTask;
+use Glimmer\Tenancy\Tasks\PrefixSpatiePermissionTask;
+use Glimmer\Tenancy\Tasks\SwitchDatabaseConnectionTask;
+use Glimmer\Tenancy\TenantFinders\DomainTenantFinder;
 
-- `SwitchDatabaseConnectionTask` (Replaces Spatie’s `SwitchTenantDatabaseTask`) – Multi-database approach that creates a
-  connection for each tenant using the landlord’s default connection (`.env` setting) and dynamically switches between
-  them.
-    - A different connection can be specified per tenant by setting the `database_connection` column in the tenant
-      model.
-    - Individual connection configurations can be overridden using the `connection_config` column.
-    - The database name can be changed within the `connection_config` array by defining `'database' => 'name'`.
-    - This approach improves performance by avoiding frequent reconnections but slightly increases memory usage,
-      especially in Laravel Octane environments.
+return [
+    'tenant_finder' => DomainTenantFinder::class,
 
-#### Tenant Finders
-
-- `DomainTenantFinder` – Finds the tenant by matching the request domain with the entries in the tenant model’s `hosts`
-  array.
-- `SubDomainTenantFinder` – Identifies the tenant using the subdomain from the request, based on the `hosts` array in
-  the model.
-- `PathTenantFinder` – Determines the tenant by extracting its ID from the request path.
-- `DomainAndSubDomainTenantFinder` – Matches tenants using either the request’s domain or subdomain.
-
-> The `hosts` array in the tenant model can contain a list of either domains or subdomains.
-
-#### Queue Enhancements:
-
-- `MakeQueueMaybeTenantAwareAction` – A modified `MakeQueueTenantAwareAction` allowing jobs to run in both tenant and
-  landlord contexts if the job implements `MaybeTenantAware`.
-- `MaybeTenantAware` – An interface that allows jobs to be dispatched with/without tenant context depending on the job
-  implementation.
-- `tenant events` - Allows executing certain jobs when a tenant event is fired. (Job must extend `TenantEventQueue`)
-  (Jobs must be defined on `multitenancy.php` config file with its respective event)
-
-#### Tenant events:
-
-Tenant events are registered automatically by `TenantEventsServiceProvider` for the model configured as
-`multitenancy.tenant_model`. Configure the event jobs under `tenant_events` in `config/multitenancy.php`.
-
-- `CreateDatabase` – Triggered when a tenant is created.
-- `MigrateDatabase` – Fired after tenant creation to apply migrations (expects migrations to be at:
-  `database/migrations/tenant`).
-- `SeedDatabase` – Runs database seeders upon tenant creation.
-    - Defaults to `DatabaseSeeder.php` but will use `tenant/DatabaseSeeder.php` if it exists.
-
-#### Seeder Utilities:
-
-- `ChainSeeding` – A trait that allows chaining multiple seeders to be executed sequentially.
-    - Can be used in any class that needs to dispatch multiple seeders in a specific order.
-    - Supports both seeder class names and closures as seeders.
-    - Example usage:
-    ```php
-    use Glimmer\Tenancy\Traits\ChainSeeding;
-  
-    class MySeeder extends Seeder
-    {
-        use ChainSeeding;
-
-        public function run()
-        {
-            // Chain multiple seeders
-            $this->chain([
-                FirstSeeder::class,
-                SecondSeeder::class,
-                function() {
-                    // Custom seeding logic
-                }
-            ]);
-
-            // Dispatch the chain of seeders
-            $this->dispatchSeeders();
-        }
-    }
-    ```
-    - When using closures, make sure to register `SerializableClosure` as a maybe tenant aware job in your config:
-    ```php
-    // config/multitenancy.php
-    'maybe_tenant_aware_jobs' => [
-        // ...
-        \Laravel\SerializableClosure\SerializableClosure::class,
+    'switch_tenant_tasks' => [
+        SwitchDatabaseConnectionTask::class,
+        // PrefixFilesystemTask::class,
+        // PrefixScoutTask::class,
+        // PrefixSpatiePermissionTask::class,
     ],
-    ```
 
-#### Command Enhancements:
+    // ...
+];
+```
 
-- `IsTenantAware`|`TenantAware` – A modification to `Spatie/Commands/Concerns/TenantAware` trait enabling SQLite usage
-  without lock issues, including exit-code handling and `--continue-on-error` support.
-- `MaybeTenantAware` – A trait for commands that can be executed with/without tenant context.
-- `tenants:artisan` – A modification that uses Glimmer's `IsTenantAware` trait to allow SQLite databases to be used
-  without blocking commands. Supports `--continue-on-error` and exits nonzero when any tenant command fails.
+Only enable tasks whose dependencies are installed and whose behavior you need. `SwitchDatabaseConnectionTask` is the package's replacement for Spatie's `SwitchTenantDatabaseTask`.
 
-#### Middlewares:
+## Tenant Model and Migrations
 
-- `EnsureNoTenantSession` - Prevents tenant session to be used on landlord routes.
-- `ForbidsTenant` - Prevents tenant to access landlord routes.
+The default tenant model is `Glimmer\Tenancy\Models\Tenant`. It extends Spatie's tenant model and adds:
 
-### Extended functionality:
+- Automatic UUIDv7 string keys when no `id` is supplied
+- Soft deletes
+- `hosts` and `connection_config` collection casts
+- Database name resolution through `getDatabaseName()`
 
-- **Tenant Model** – `Glimmer\Tenancy\Models\Tenant` extends `Spatie\Multitenancy\Models\Tenant` with
-  additional functionality such as automatic UUID generation, running events, and determining the database name as
-  expected.
-- **Separated Route Files** – Landlord (landlord.php) and tenant (tenant.php) routes are managed separately, while
-  `web.php` remains shared.
-- **`IsSharedModel` trait** – Dispatches synchronization jobs when a model is saved or deleted so shared model records
-  can be kept in sync across the landlord and tenant databases. Add the trait to the model that should be synchronized.
-- **Automatic Route Registration** – Routes are automatically registered and assigned appropriate middlewares to prevent
-  unauthorized access (this can be disabled in `multitenancy.php` config).
-    - Tenant routes includes `NeedsTenant` and `EnsureValidTenantSession` middleware by default.
-    - Landlord routes includes `ForbidsTenant` `EnsureNoTenantSession` middleware by default.
-    - When using route auto-registration tenant routes names are prefixed with `tenant.` and landlord routes with
-      `landlord.`.
-    - If auto-registration is disabled, use `TenancyRoute::landlord()` and/or `TenancyRoute::tenant()` to register
-      them by hand and group the routes you need.
-    ```php
-      use Illuminate\Support\Facades\Route;
-      use Glimmer\Tenancy\Facades\TenancyRoute;
+The published `tenants` migration defines the expected columns:
 
-      TenancyRoute::landlord()->group(function () {
-        Route::get('/dashboard', function () {
-            return 'Landlord dashboard';
-        })->name('dashboard');
-      });
+- `id` — string primary key
+- `name`
+- `hosts` — JSON list of domains or subdomains
+- `database_connection` — optional connection name override
+- `connection_config` — optional JSON connection config overrides
+- timestamps and soft deletes
 
-      TenancyRoute::tenant()->group(function () {
-          Route::get('/home', function () {
-              return 'Tenant home';
-          })->name('home');
-      });
-    ```
+By default, a tenant database name is derived from the application name and tenant ID. Set `connection_config['database']` to override it:
 
----
+```php
+$tenant = Tenant::create([
+    'name' => 'Acme',
+    'hosts' => ['acme.example.com'],
+    'connection_config' => [
+        'database' => 'acme_tenant',
+    ],
+]);
+```
 
-##### Notes:
+Keep landlord migrations in `database/migrations` and tenant migrations in `database/migrations/tenant`.
 
-- To avoid showing `500` error on `NoCurrentTenant` or `TenantIsForbidden` exception and instead redirect to a route,
-  you can add the following to your `bootstrap/app.php` in to the exception handler:
-  ```php
-  use Glimmer\Tenancy\Facades\LandlordTenantException;
+```bash
+# Landlord database
+php artisan migrate
 
-  return Application::configure(basePath: dirname(__DIR__))
-      ....
-      ->withExceptions(function (Exceptions $exceptions) {
-          $exceptions->render(LandlordTenantException::redirect('your-route'));
-      })->create();
-  ```
+# All tenant databases
+php artisan tenants:artisan "migrate --path=database/migrations/tenant"
+```
 
-- As disclosed before, major structural changes are migration paths for landlord and tenant, as landlord migrations are
-  at `database/migrations` root and tenant migrations are at `database/migrations/tenant`, and so for migrating the
-  landlord you need to run:
-  ```bash
-  php artisan migrate
-  ```
-  For migrating the tenant, you need to run:
-  ```bash
-  php artisan tenants:artisan "migrate --path=database/migrations/tenant"
-  ```
-  > Or instead, use Glimmer's tenant events, which will automatically migrate the tenant after creation.
+## Tenant Switching Tasks
 
-- To force `MigrateDatabase` to run `migrate:fresh` when the tenant database already has a migrations table, add
-  `Context::add(\Glimmer\Tenancy\Jobs\TenantEvents\MigrateDatabase::CONTEXT_KEY_MIGRATE_FRESH, true)` before running it.
+### Database
 
-- The `SwitchRouteCacheTask` should be considered hardly if needed. In many cases, middleware/controller checks can
-  enforce route access restrictions without needing this task.
+`SwitchDatabaseConnectionTask` creates a dedicated connection per tenant using the landlord default connection and dynamically switches the default database connection. Configure it per tenant with:
+
+- `database_connection` — choose a different base connection
+- `connection_config` — override any connection configuration value
+- `connection_config['database']` — override the derived database name
+
+SQLite database paths are normalized automatically, and database queue connections with a `null` connection are pointed at the landlord connection when switching tenants.
+
+### Filesystem, Scout, and Permissions
+
+- `PrefixFilesystemTask` — prefixes all filesystem disks and the Laravel storage path with the tenant key.
+- `PrefixScoutTask` — sets `scout.database` to the tenant key and prefixes `scout.prefix` with the tenant key. Restores the original Scout configuration when forgetting the tenant.
+- `PrefixSpatiePermissionTask` — prefixes the Spatie Permission cache key and registrar cache key with the tenant key.
+
+Spatie's own tasks such as `PrefixCacheTask`, `SwitchRouteCacheTask`, and `ForgetScopedInstancesTask` remain available as well. Use `SwitchRouteCacheTask` carefully in long-running workers; see Spatie's documentation for its constraints.
+
+## Tenant Finders
+
+- `DomainTenantFinder` — matches the complete request domain against the tenant's `hosts` array.
+- `SubDomainTenantFinder` — matches the first request subdomain against the tenant's `hosts` array.
+- `DomainAndSubDomainTenantFinder` — tries domain matching, then subdomain matching.
+- `PathTenantFinder` — extracts the tenant ID from the first URL segment.
+
+The `hosts` array may contain complete domains or subdomains. Configure the finder with `multitenancy.tenant_finder`.
+
+## Routing and Middleware
+
+When `use_default_routes_groups` is enabled, the package automatically loads:
+
+- `routes/landlord.php` with `landlord.` route name prefix and `web`, `ForbidsTenant`, `EnsureNoTenantSession` middleware.
+- `routes/tenant.php` with `tenant.` route name prefix and `web`, `NeedsTenant`, `EnsureValidTenantSession` middleware.
+
+When using `PathTenantFinder`, tenant routes automatically receive the `{tenant}` prefix. If auto-registration is disabled, register the groups manually:
+
+```php
+use Glimmer\Tenancy\Facades\TenancyRoute;
+use Illuminate\Support\Facades\Route;
+
+TenancyRoute::landlord()->group(function () {
+    Route::get('/dashboard', fn () => 'Landlord dashboard')->name('dashboard');
+});
+
+TenancyRoute::tenant()->group(function () {
+    Route::get('/home', fn () => 'Tenant home')->name('home');
+});
+```
+
+### Middleware behavior
+
+- `ForbidsTenant` — throws `TenantIsForbidden` when a tenant is current on a landlord route.
+- `EnsureNoTenantSession` — prevents a tenant session from being used on landlord routes. With `PathTenantFinder`, an unauthenticated request has its session flushed and refreshed, while an authenticated request receives `401`. Other finders receive `401` directly.
+
+## Queues and Jobs
+
+Queues are tenant-aware by default. The configured queue action is `MakeQueueMaybeTenantAwareAction`, which extends Spatie's action with `MaybeTenantAware` support.
+
+Mark a job as maybe tenant-aware when it should run in either tenant or landlord context:
+
+```php
+use Glimmer\Tenancy\Jobs\Concerns\MaybeTenantAware;
+
+final class RebuildReport implements MaybeTenantAware
+{
+    public function handle(): void
+    {
+        // Runs with the current tenant if available, otherwise as landlord.
+    }
+}
+```
+
+If a maybe tenant-aware job has no tenant context or its tenant no longer exists, it still runs without a tenant instead of being deleted. Regular tenant-aware jobs continue to fail and be deleted when no tenant can be determined.
+
+You can also classify third-party jobs through config:
+
+```php
+'tenant_aware_jobs' => [/* ... */],
+'not_tenant_aware_jobs' => [/* ... */],
+'maybe_tenant_aware_jobs' => [/* ... */],
+```
+
+The action also supports legacy string queue payloads, tenant resolution during `queue:retry`, missing-model deletion policies, and restores the previously current tenant after a job completes.
+
+## Tenant Events
+
+Tenant events are registered automatically by `TenantEventsServiceProvider` for `multitenancy.tenant_model`. Configure chained jobs under `tenant_events`:
+
+```php
+use Glimmer\Tenancy\Jobs\Concerns\EventExceptionHandler;
+use Glimmer\Tenancy\Jobs\TenantEvents\CreateDatabase;
+use Glimmer\Tenancy\Jobs\TenantEvents\MigrateDatabase;
+use Glimmer\Tenancy\Jobs\TenantEvents\SeedDatabase;
+
+'tenant_events' => [
+    'created' => [
+        CreateDatabase::class,
+        MigrateDatabase::class,
+        SeedDatabase::class,
+        // 'catch' => MyExceptionHandler::class,
+    ],
+],
+```
+
+- Event jobs must extend `Glimmer\Tenancy\Jobs\Concerns\TenantEventQueue`. They receive the affected tenant as `$tenant` and are not tenant-aware automatically.
+- `catch` handlers must implement `Glimmer\Tenancy\Jobs\Concerns\EventExceptionHandler`.
+- Invalid job or catch classes fail fast during provider boot.
+- `CreateDatabase` creates the tenant database using the configured database connection and properly quotes identifiers.
+- `MigrateDatabase` runs migrations from `database/migrations/tenant`. To force `migrate:fresh` when a tenant database already has a migrations table, add the context key first:
+
+```php
+use Glimmer\Tenancy\Jobs\TenantEvents\MigrateDatabase;
+use Illuminate\Support\Facades\Context;
+
+Context::add(MigrateDatabase::CONTEXT_KEY_MIGRATE_FRESH, true);
+```
+
+- `SeedDatabase` runs tenant seeders. By default it uses `Database\Seeders\tenant\DatabaseSeeder` when that class exists, otherwise Laravel's default `db:seed` behavior. A custom seeder can be passed to the constructor: `new SeedDatabase($tenant, MySeeder::class)`.
+
+## Seeder Utilities
+
+`ChainSeeding` dispatches multiple seeders sequentially through the queue:
+
+```php
+use Glimmer\Tenancy\Models\Tenant;
+use Glimmer\Tenancy\Traits\ChainSeeding;
+use Illuminate\Database\Seeder;
+
+class MySeeder extends Seeder
+{
+    use ChainSeeding;
+
+    public function run(): void
+    {
+        $this->chain([
+            FirstSeeder::class,
+            SecondSeeder::class,
+            fn () => Tenant::current()?->update(['seeded' => true]),
+        ]);
+
+        $this->dispatchSeeders();
+    }
+}
+```
+
+A single seeder class, array, or closure can be passed to `chain()`. Invalid seeder definitions and missing tenant context throw clear exceptions. `dispatchSeeders()` runs under the landlord context and restores the previous tenant afterward.
+
+When using closures, register `SerializableClosure` as maybe tenant-aware:
+
+```php
+// config/multitenancy.php
+'maybe_tenant_aware_jobs' => [
+    // ...
+    \Laravel\SerializableClosure\SerializableClosure::class,
+],
+```
+
+## Commands
+
+Glimmer provides tenant-aware command traits:
+
+- `Glimmer\Tenancy\Commands\Concerns\TenantAware` / `IsTenantAware` — improves Spatie's `TenantAware` trait with SQLite-safe querying, exit-code handling, and `--continue-on-error` support.
+- `Glimmer\Tenancy\Commands\Concerns\MaybeTenantAware` — lets a command run for tenants, or without a tenant context (landlord). Pass `--tenant=null` to force landlord execution or answer the prompt.
+
+`tenants:artisan` is replaced by the package version and supports:
+
+```bash
+php artisan tenants:artisan "migrate --force --path=database/migrations/tenant"
+php artisan tenants:artisan "migrate --force" --tenant=acme
+php artisan tenants:artisan "migrate --force" --continue-on-error
+```
+
+`--continue-on-error` reports failures, continues with remaining tenants, and returns a non-zero exit code if any tenant command fails. Inner command exit codes are propagated.
+
+## Shared Models
+
+Apply `IsSharedModel` to models that must stay synchronized between the landlord and tenant databases:
+
+```php
+use Glimmer\Tenancy\Traits\IsSharedModel;
+
+class Plan extends Model
+{
+    use IsSharedModel;
+}
+```
+
+The trait dispatches a `SynchronizeSharedModel` job after save, delete, and restore operations. A queue worker is required, and the model should exist on every database where it needs to be synchronized.
+
+## Exception Handling
+
+To redirect `NoCurrentTenant` or `TenantIsForbidden` exceptions instead of returning a `500` response, configure the render callback in `bootstrap/app.php`:
+
+```php
+use Glimmer\Tenancy\Facades\LandlordTenantException;
+
+return Application::configure(basePath: dirname(__DIR__))
+    // ...
+    ->withExceptions(function (Exceptions $exceptions) {
+        $exceptions->render(LandlordTenantException::redirect('your-route'));
+    })->create();
+```
+
+## Octane
+
+`SwitchDatabaseConnectionTask` pre-creates tenant connections when running under Laravel Octane, and the base multitenancy package handles Octane request lifecycle events. Long-running workers retain per-tenant connections, which trades a small amount of memory for fewer reconnections.
+
+## Development
+
+```bash
+composer test      # Pest test suite
+composer lint      # Laravel Pint
+composer analyse   # Larastan / PHPStan
+```
+
+Real MySQL and PostgreSQL provisioning tests run in CI when these environment variables are configured: `TEST_MYSQL_HOST`, `TEST_PGSQL_HOST`, and their associated `_PORT`, `_DATABASE`, `_USERNAME`, and `_PASSWORD` variables. They are skipped locally when those variables are absent.
