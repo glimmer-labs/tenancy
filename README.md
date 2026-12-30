@@ -76,8 +76,8 @@ php artisan vendor:publish --provider="Glimmer\Tenancy\TenancyServiceProvider"
 
 #### Tenant events:
 
-For these events to work, the `HasTenantEvents` trait must be used in the tenant model (which is already included in
-Glimmer's `Tenant` model).
+Tenant events are registered automatically by `TenantEventsServiceProvider` for the model configured as
+`multitenancy.tenant_model`. Configure the event jobs under `tenant_events` in `config/multitenancy.php`.
 
 - `CreateDatabase` – Triggered when a tenant is created.
 - `MigrateDatabase` – Fired after tenant creation to apply migrations (expects migrations to be at:

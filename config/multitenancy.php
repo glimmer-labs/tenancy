@@ -24,7 +24,7 @@ return [
      *  `Glimmer\Tenancy\TenantFinders\DomainTenantFinder`
      *  `Glimmer\Tenancy\TenantFinders\SubDomainTenantFinder`
      *  `Glimmer\Tenancy\TenantFinders\DomainAndSubDomainTenantFinder`
-     *  `Glimmer\Tenancy\TenantFinders\PathParameterTenantFinder`
+     *  `Glimmer\Tenancy\TenantFinders\PathTenantFinder`
      */
     'tenant_finder' => null,
 
@@ -62,7 +62,7 @@ return [
      * Events jobs are triggered when a tenant is created, updated, deleted, restored, etc.
      * https://laravel.com/docs/master/eloquent#events
      *
-     * A valid event job is any class extending `Glimmer\Tenancy\Events\TenantEventQueue`.
+     * A valid event job is any class extending `Glimmer\Tenancy\Jobs\Concerns\TenantEventQueue`.
      * The jobs are dispatched in a chain.
      * The jobs will receive the Tenant instance as `$tenant`, which can be used within the job.
      * The jobs are not tenant-aware (you can use the `$tenant` to execute tenant-specific logic).

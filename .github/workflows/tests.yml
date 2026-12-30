@@ -52,3 +52,28 @@ jobs:
         with:
           name: test-logs-${{ matrix.php }}-${{ matrix.laravel }}-${{ matrix.dependency-versions }}
           path: vendor/orchestra/testbench-core/laravel/storage/logs
+
+  lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.5
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        uses: ramsey/composer-install@v3
+        with:
+          composer-options: --prefer-dist --no-progress --optimize-autoloader
+
+      - name: Validate Composer configuration
+        run: composer validate --no-check-publish
+
+      - name: Check code style
+        run: ./vendor/bin/pint --test --ansi

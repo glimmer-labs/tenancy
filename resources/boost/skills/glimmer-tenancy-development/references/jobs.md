@@ -24,6 +24,6 @@ Tenant event jobs extend the package event queue and are chained in `config/mult
 
 ## Shared models
 
-Apply `Glimmer\Tenancy\Traits\IsSharedModel` to models synchronized between landlord and tenant databases. The trait dispatches synchronization jobs after save and delete operations, so a working queue is required.
+Apply `Glimmer\Tenancy\Traits\IsSharedModel` to models synchronized between landlord and tenant databases. The trait dispatches synchronization jobs after save, delete, and restore operations, so a working queue is required.
 
 Test both landlord and tenant execution paths, especially for queued jobs and long-running workers such as Octane.
